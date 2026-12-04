@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.10.4](https://github.com/padolph/donation-tracker/compare/v1.10.3...v1.10.4) (2026-12-04)
+
+
+### Bug Fixes
+
+* **deps:** patch tar, minimatch, glob and ws advisories ([#272](https://github.com/padolph/donation-tracker/issues/272)) ([fed2601](https://github.com/padolph/donation-tracker/commit/fed260193aa9d788814fb0108fcc263cbc8021a2))
+
 ## [1.10.3](https://github.com/padolph/donation-tracker/compare/v1.10.2...v1.10.3) (2026-11-06)
 
 
