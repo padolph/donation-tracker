@@ -1,6 +1,7 @@
 import NextAuth from "next-auth";
 import Credentials from "next-auth/providers/credentials";
 import { verifyPassword } from "./utils/crypto";
+import { decideAccess } from "./lib/accessDecision";
 
 export const { handlers, auth, signIn, signOut } = NextAuth({
   providers: [
@@ -41,13 +42,13 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
     authorized({ auth, request: { nextUrl } }) {
       const isLoggedIn = !!auth?.user;
       const isOnLoginPage = nextUrl.pathname.startsWith("/login");
+      const decision = decideAccess(isLoggedIn, isOnLoginPage);
 
-      if (isOnLoginPage) {
-        if (isLoggedIn) return Response.redirect(new URL("/", nextUrl));
-        return true;
+      if (decision.action === "redirect") {
+        return Response.redirect(new URL(decision.to, nextUrl));
       }
 
-      return isLoggedIn;
+      return decision.action === "allow";
     },
   },
 });
