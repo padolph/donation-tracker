@@ -2,6 +2,7 @@
 const nextConfig = {
   output: 'standalone',
   experimental: {
+    agentUpgrade: false,
     serverActions: {
       bodySizeLimit: '10mb',
     },
