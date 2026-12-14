@@ -33,9 +33,9 @@ function getStorageDir(): string {
 
 /**
  * Validate attachment paths before they are persisted: every path must be a
- * non-empty string, contain no Windows separators or traversal segments, and
- * resolve inside the storage directory. Paths that escape are rejected outright
- * rather than stored.
+ * non-empty string, contain no UNC prefix or traversal segments, and resolve
+ * inside the storage directory. Paths that escape are rejected outright rather
+ * than stored.
  */
 function validateAttachmentPaths(photos: string[] | undefined): boolean {
   if (!photos) {
@@ -45,10 +45,12 @@ function validateAttachmentPaths(photos: string[] | undefined): boolean {
     if (typeof photoPath !== 'string' || photoPath.length === 0) {
       return false;
     }
-    if (photoPath.includes('\\')) {
+    // UNC/network paths (e.g. \\server\share\...) can never be inside the
+    // local storage directory, so reject them before the containment check.
+    if (photoPath.startsWith('\\\\')) {
       return false;
     }
-    if (photoPath.split('/').includes('..')) {
+    if (photoPath.split(/[\\/]/).includes('..')) {
       return false;
     }
     return resolveInsideStorage(getStorageDir(), photoPath) !== null;
