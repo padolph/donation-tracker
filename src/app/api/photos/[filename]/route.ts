@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import fs from 'fs/promises';
 import path from 'path';
+import { auth } from '@/auth';
 import { prisma } from '@/lib/prisma';
 
 export async function GET(
@@ -8,6 +9,11 @@ export async function GET(
   { params }: { params: Promise<{ filename: string }> }
 ) {
   try {
+    const session = await auth();
+    if (!session) {
+      return new NextResponse('Unauthorized: Access denied.', { status: 401 });
+    }
+
     const { filename } = await params;
 
     // Security check: Basic prevention of directory traversal
