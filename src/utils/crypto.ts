@@ -20,7 +20,17 @@ export function verifyPassword(password: string, storedValue: string): boolean {
     if (parts.length !== 3) return false;
     const [, salt, hash] = parts;
     const currentHash = crypto.scryptSync(password, salt, 64).toString('hex');
-    return currentHash === hash;
+    // Compare in constant time. Buffer.from(..., 'hex') is lenient — it drops an
+    // unpaired trailing digit and stops at the first non-hex character — so a
+    // malformed stored value could otherwise be misread as a match. Require the
+    // stored hash to be canonical lowercase hex of the same length before comparing.
+    if (hash.length !== currentHash.length || !/^[0-9a-f]+$/.test(hash)) {
+      return false;
+    }
+    return crypto.timingSafeEqual(
+      Buffer.from(currentHash, 'hex'),
+      Buffer.from(hash, 'hex'),
+    );
   }
   return false; // Plaintext matches are strictly rejected for production security
 }
