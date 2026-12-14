@@ -47,8 +47,13 @@ describe('GET /api/photos/[filename]', () => {
     expect(fs.readFile).toHaveBeenCalledWith(expect.stringContaining('test.jpg'));
   });
 
-  it('should fall back to absolute path from database if not found in IMAGE_STORAGE_PATH', async () => {
+  it('should fall back to the stored database path when the file is not in IMAGE_STORAGE_PATH', async () => {
     const fileBuffer = Buffer.from('mock-data-fallback');
+    const storageDir =
+      process.env.IMAGE_STORAGE_PATH || path.join(process.cwd(), 'storage', 'donations');
+    // The stored path the database points at, inside the storage directory.
+    const storedPath = path.join(storageDir, 'test.jpg');
+
     // First read fails (not in IMAGE_STORAGE_PATH)
     (fs.readFile as jest.Mock).mockRejectedValueOnce(new Error('ENOENT'));
     // Second read succeeds (fallback path)
@@ -58,29 +63,30 @@ describe('GET /api/photos/[filename]', () => {
     mockPrisma.eventPhoto.findFirst.mockResolvedValueOnce({
       id: 1,
       eventId: 1,
-      filePath: '/fallback/path/test.jpg',
+      filePath: storedPath,
     });
 
     const request = new NextRequest('http://localhost/api/photos/test.jpg');
     const response = await GET(request, { params: Promise.resolve({ filename: 'test.jpg' }) });
 
     expect(response.status).toBe(200);
+    // The lookup must be an exact match on the full path, not a suffix match.
     expect(mockPrisma.eventPhoto.findFirst).toHaveBeenCalledWith(
       expect.objectContaining({
         where: {
           filePath: {
-            endsWith: 'test.jpg',
+            equals: storedPath,
           },
         },
       })
     );
-    expect(fs.readFile).toHaveBeenNthCalledWith(1, expect.stringContaining('test.jpg'));
-    expect(fs.readFile).toHaveBeenNthCalledWith(2, '/fallback/path/test.jpg');
+    expect(fs.readFile).toHaveBeenNthCalledWith(1, storedPath);
+    expect(fs.readFile).toHaveBeenNthCalledWith(2, storedPath);
   });
 
   it('should return 404 if file is not found in either path', async () => {
     (fs.readFile as jest.Mock).mockRejectedValue(new Error('ENOENT'));
-    mockPrisma.eventPhoto.findFirst.mockResolvedValueOnce(null);
+    mockPrisma.eventPhoto.findFirst.mockResolvedValue(null);
 
     const request = new NextRequest('http://localhost/api/photos/test.jpg');
     const response = await GET(request, { params: Promise.resolve({ filename: 'test.jpg' }) });
@@ -126,6 +132,97 @@ describe('GET /api/photos/[filename] when not logged in', () => {
     const response = await GET(request, { params: Promise.resolve({ filename: 'test.jpg' }) });
 
     expect(response.status).toBe(401);
+    expect(fs.readFile).not.toHaveBeenCalled();
+  });
+});
+
+describe('GET /api/photos/[filename] path containment (P1-B)', () => {
+  const storageDir =
+    process.env.IMAGE_STORAGE_PATH || path.join(process.cwd(), 'storage', 'donations');
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+  });
+
+  it('should reject a database fallback path that resolves outside the storage directory', async () => {
+    // The primary read fails, so the route falls back to the database.
+    (fs.readFile as jest.Mock).mockRejectedValue(new Error('ENOENT'));
+
+    // The database returns a path outside the storage directory.
+    mockPrisma.eventPhoto.findFirst.mockResolvedValue({
+      id: 1,
+      eventId: 1,
+      filePath: '/etc/passwd',
+    });
+
+    const request = new NextRequest('http://localhost/api/photos/passwd');
+    const response = await GET(request, { params: Promise.resolve({ filename: 'passwd' }) });
+
+    // The route must refuse and never read the outside path.
+    expect(response.status).toBe(404);
+    expect(fs.readFile).not.toHaveBeenCalledWith('/etc/passwd');
+  });
+
+  it('should not read a database path that escapes the storage directory via traversal', async () => {
+    (fs.readFile as jest.Mock).mockRejectedValue(new Error('ENOENT'));
+
+    // A stored path that walks out of the storage directory with .. segments.
+    mockPrisma.eventPhoto.findFirst.mockResolvedValue({
+      id: 1,
+      eventId: 1,
+      filePath: path.join(storageDir, '..', '..', 'etc', 'passwd'),
+    });
+
+    const request = new NextRequest('http://localhost/api/photos/passwd');
+    const response = await GET(request, { params: Promise.resolve({ filename: 'passwd' }) });
+
+    expect(response.status).toBe(404);
+    // The route must not read the escaped path; it may only ever read inside storage.
+    expect(fs.readFile).not.toHaveBeenCalledWith(
+      path.join(storageDir, '..', '..', 'etc', 'passwd')
+    );
+  });
+
+  it('should look up the database record by exact path, not by suffix', async () => {
+    (fs.readFile as jest.Mock).mockRejectedValue(new Error('ENOENT'));
+    mockPrisma.eventPhoto.findFirst.mockResolvedValue({
+      id: 1,
+      eventId: 1,
+      filePath: path.join(storageDir, 'test.jpg'),
+    });
+
+    const request = new NextRequest('http://localhost/api/photos/test.jpg');
+    await GET(request, { params: Promise.resolve({ filename: 'test.jpg' }) });
+
+    // The lookup must be an exact match on the full path, so that two records
+    // sharing only a suffix (e.g. /a/test.jpg and /b/test.jpg) cannot be
+    // confused with the requested file.
+    expect(mockPrisma.eventPhoto.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {
+          filePath: {
+            equals: path.join(storageDir, 'test.jpg'),
+          },
+        },
+      })
+    );
+    // And it must then read exactly that intended path.
+    expect(fs.readFile).toHaveBeenCalledWith(path.join(storageDir, 'test.jpg'));
+  });
+
+  it('should return 400 for a filename containing a path traversal segment', async () => {
+    const request = new NextRequest('http://localhost/api/photos/bad');
+    const response = await GET(request, { params: Promise.resolve({ filename: '../etc/passwd' }) });
+
+    expect(response.status).toBe(400);
+    expect(fs.readFile).not.toHaveBeenCalled();
+  });
+
+  it('should return 400 for a filename containing a backslash', async () => {
+    const request = new NextRequest('http://localhost/api/photos/bad');
+    const response = await GET(request, { params: Promise.resolve({ filename: '..\\etc\\passwd' }) });
+
+    expect(response.status).toBe(400);
     expect(fs.readFile).not.toHaveBeenCalled();
   });
 });
