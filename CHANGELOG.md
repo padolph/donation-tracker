@@ -1,5 +1,18 @@
 # Changelog
 
+## [1.10.5](https://github.com/padolph/donation-tracker/compare/v1.10.4...v1.10.5) (2026-12-14)
+
+
+### Bug Fixes
+
+* accept valid non-UNC attachment paths in validation ([41613a6](https://github.com/padolph/donation-tracker/commit/41613a6f7051d63bb19dd20fb2d79cddbbab2199))
+* add route-level auth check to photos API ([1dd002b](https://github.com/padolph/donation-tracker/commit/1dd002bf28d4df459fd802dc8a408137dabe6d10))
+* add route-level auth check to photos API ([efadd4b](https://github.com/padolph/donation-tracker/commit/efadd4b4f3b2d74ee4f3ea271bdea99c382b4b72))
+* contain attachment paths within the photos route ([3cd4ac2](https://github.com/padolph/donation-tracker/commit/3cd4ac2c1f660b8530148295cd6cfec512876253))
+* contain attachment paths within the photos route ([74b78e2](https://github.com/padolph/donation-tracker/commit/74b78e25bb8d2a6057cd0398209c39f35483bea0))
+* validate attachment paths at write time ([bc4bea1](https://github.com/padolph/donation-tracker/commit/bc4bea1a5a11e4279c5af7eaf306e417af81f825))
+* validate attachment paths at write time ([dcf60ad](https://github.com/padolph/donation-tracker/commit/dcf60ad94cc8086ab1962fe3b7f688f3a55c63ff))
+
 ## [1.10.4](https://github.com/padolph/donation-tracker/compare/v1.10.3...v1.10.4) (2026-12-04)
 
 
