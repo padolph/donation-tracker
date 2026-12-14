@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.10.8](https://github.com/padolph/donation-tracker/compare/v1.10.7...v1.10.8) (2026-12-14)
+
+
+### Bug Fixes
+
+* use constant-time comparison for password hash verification ([865b3d1](https://github.com/padolph/donation-tracker/commit/865b3d1b02cbf27dcf2c5f54471d5cdf8a67c194))
+* use constant-time comparison for password hash verification ([b9bb117](https://github.com/padolph/donation-tracker/commit/b9bb1176f94f4f33ef20ef990bd92d73aa5e97dc))
+
 ## [1.10.7](https://github.com/padolph/donation-tracker/compare/v1.10.6...v1.10.7) (2026-12-14)
 
 
