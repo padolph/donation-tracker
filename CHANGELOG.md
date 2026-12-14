@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.10.6](https://github.com/padolph/donation-tracker/compare/v1.10.5...v1.10.6) (2026-12-14)
+
+
+### Bug Fixes
+
+* fail closed on missing AUTH_SECRET ([f2fddd7](https://github.com/padolph/donation-tracker/commit/f2fddd784ccaf992a784a8d302eb102f493a0a4b))
+* fail closed on missing AUTH_SECRET ([8a00f11](https://github.com/padolph/donation-tracker/commit/8a00f114f56d709176d61f5cbb0fc29e1256e756))
+
 ## [1.10.5](https://github.com/padolph/donation-tracker/compare/v1.10.4...v1.10.5) (2026-12-14)
 
 
