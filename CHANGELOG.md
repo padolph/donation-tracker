@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.10.7](https://github.com/padolph/donation-tracker/compare/v1.10.6...v1.10.7) (2026-12-14)
+
+
+### Bug Fixes
+
+* refuse to start when APP_PASSWORD is a known placeholder ([7af8946](https://github.com/padolph/donation-tracker/commit/7af8946fedb3bd005f155af7bfcd3a43923a6307))
+* refuse to start when APP_PASSWORD is a known placeholder ([0845e80](https://github.com/padolph/donation-tracker/commit/0845e80731ec48ce30f106dfe369578b5f577b7e))
+
 ## [1.10.6](https://github.com/padolph/donation-tracker/compare/v1.10.5...v1.10.6) (2026-12-14)
 
 
