@@ -2,8 +2,10 @@
 
 import { isAuthenticated, UNAUTHORIZED_ERROR } from '@/lib/authGuard';
 import { prisma } from '@/lib/prisma';
+import { resolveInsideStorage } from '@/lib/storagePath';
 import { Prisma } from '@prisma/client';
 import fs from 'fs/promises';
+import path from 'path';
 
 interface DonationData {
   organizationId: number;
@@ -25,9 +27,43 @@ interface DonationData {
   photos: string[];
 }
 
+function getStorageDir(): string {
+  return process.env.IMAGE_STORAGE_PATH || path.join(process.cwd(), 'storage', 'donations');
+}
+
+/**
+ * Validate attachment paths before they are persisted: every path must be a
+ * non-empty string, contain no UNC prefix or traversal segments, and resolve
+ * inside the storage directory. Paths that escape are rejected outright rather
+ * than stored.
+ */
+function validateAttachmentPaths(photos: string[] | undefined): boolean {
+  if (!photos) {
+    return true;
+  }
+  return photos.every((photoPath) => {
+    if (typeof photoPath !== 'string' || photoPath.length === 0) {
+      return false;
+    }
+    // UNC/network paths (e.g. \\server\share\...) can never be inside the
+    // local storage directory, so reject them before the containment check.
+    if (photoPath.startsWith('\\\\')) {
+      return false;
+    }
+    if (photoPath.split(/[\\/]/).includes('..')) {
+      return false;
+    }
+    return resolveInsideStorage(getStorageDir(), photoPath) !== null;
+  });
+}
+
 export async function saveDonation(data: DonationData) {
   if (!(await isAuthenticated())) {
     return { success: false, error: UNAUTHORIZED_ERROR };
+  }
+
+  if (!validateAttachmentPaths(data.photos)) {
+    return { success: false, error: 'Invalid attachment path' };
   }
 
   try {
@@ -232,6 +268,10 @@ export async function getDonationById(id: number) {
 export async function updateDonation(id: number, data: DonationData) {
   if (!(await isAuthenticated())) {
     return { success: false, error: UNAUTHORIZED_ERROR };
+  }
+
+  if (!validateAttachmentPaths(data.photos)) {
+    return { success: false, error: 'Invalid attachment path' };
   }
 
   try {
