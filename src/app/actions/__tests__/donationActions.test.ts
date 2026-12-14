@@ -1,5 +1,6 @@
 import { saveDonation, getDonations, deleteDonation, getDonationById, updateDonation } from '../donationActions';
 import fs from 'fs/promises';
+import path from 'path';
 
 // Server actions check the session themselves; default to a logged-in user.
 let mockSession: { user: { name: string } } | null = { user: { name: 'Test User' } };
@@ -495,6 +496,83 @@ describe('donationActions', () => {
         })
       );
     });
+  });
+});
+
+describe('attachment path validation (P1-C)', () => {
+  const storageDir =
+    process.env.IMAGE_STORAGE_PATH || path.join(process.cwd(), 'storage', 'donations');
+
+  const baseData = {
+    organizationId: 1,
+    date: new Date('2026-05-12'),
+    type: 'ITEMS',
+    items: [],
+  };
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+  });
+
+  it('should reject an attachment path outside the storage directory', async () => {
+    const result = await saveDonation({ ...baseData, photos: ['/etc/passwd'] });
+
+    expect(result).toEqual({ success: false, error: 'Invalid attachment path' });
+    expect(prisma.donationEvent.create).not.toHaveBeenCalled();
+  });
+
+  it('should reject an attachment path with a trailing .. segment', async () => {
+    const result = await saveDonation({ ...baseData, photos: ['photos/..'] });
+
+    expect(result).toEqual({ success: false, error: 'Invalid attachment path' });
+    expect(prisma.donationEvent.create).not.toHaveBeenCalled();
+  });
+
+  it('should reject an attachment path with traversal segments that escape', async () => {
+    const result = await updateDonation(1, { ...baseData, photos: ['photos/../../etc/passwd'] });
+
+    expect(result).toEqual({ success: false, error: 'Invalid attachment path' });
+    expect(prisma.donationEvent.update).not.toHaveBeenCalled();
+  });
+
+  it('should reject a UNC-prefixed attachment path', async () => {
+    const result = await saveDonation({ ...baseData, photos: ['\\\\server\\share\\photos.jpg'] });
+
+    expect(result).toEqual({ success: false, error: 'Invalid attachment path' });
+    expect(prisma.donationEvent.create).not.toHaveBeenCalled();
+  });
+
+  it('should store a valid path inside the storage directory verbatim', async () => {
+    const validPath = path.join(storageDir, 'test.jpg');
+    (prisma.donationEvent.create as jest.Mock).mockResolvedValue({ id: 100 });
+
+    const result = await saveDonation({ ...baseData, photos: [validPath] });
+
+    expect(result).toEqual({ success: true, donation: { id: 100 } });
+    expect(prisma.donationEvent.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          photos: { create: [{ filePath: validPath }] },
+        }),
+      })
+    );
+  });
+
+  it('should store a valid path for updateDonation verbatim', async () => {
+    const validPath = path.join(storageDir, 'test.jpg');
+    (prisma.donationEvent.update as jest.Mock).mockResolvedValue({ id: 1 });
+
+    const result = await updateDonation(1, { ...baseData, photos: [validPath] });
+
+    expect(result).toEqual({ success: true, donation: { id: 1 } });
+    expect(prisma.donationEvent.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: 1 },
+        data: expect.objectContaining({
+          photos: { deleteMany: {}, create: [{ filePath: validPath }] },
+        }),
+      })
+    );
   });
 });
 

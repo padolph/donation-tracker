@@ -3,18 +3,7 @@ import fs from 'fs/promises';
 import path from 'path';
 import { auth } from '@/auth';
 import { prisma } from '@/lib/prisma';
-
-/**
- * Resolve `candidate` against `baseDir` and return the result only if it stays
- * inside the storage directory. Returns null when the path escapes the storage
- * directory (an absolute path such as /etc/passwd, or a ../ traversal), so the
- * caller can refuse to read it rather than disclosing why.
- */
-function resolveInsideStorage(baseDir: string, candidate: string): string | null {
-  const resolved = path.resolve(baseDir, candidate);
-  const prefix = `${path.resolve(baseDir)}${path.sep}`;
-  return resolved.startsWith(prefix) ? resolved : null;
-}
+import { resolveInsideStorage } from '@/lib/storagePath';
 
 export async function GET(
   request: NextRequest,
