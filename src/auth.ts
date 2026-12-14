@@ -37,7 +37,11 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
   session: {
     strategy: "jwt",
   },
-  secret: process.env.AUTH_SECRET || "development-fallback-secret",
+  // The signing key comes only from the environment. There is deliberately no
+  // fallback: when AUTH_SECRET is unset the config carries no secret and
+  // Auth.js fails at request time, instead of silently downgrading to a key
+  // that is baked into the source.
+  secret: process.env.AUTH_SECRET,
   callbacks: {
     authorized({ auth, request: { nextUrl } }) {
       const isLoggedIn = !!auth?.user;

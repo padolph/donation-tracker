@@ -152,7 +152,17 @@ async function startNextServer(port: number) {
       fs.writeFileSync(configPath, JSON.stringify(persistentConfig), 'utf8');
     }
   }
-  
+
+  // Fail closed: never start the server (or run migrations) without an auth
+  // secret. There is deliberately no hard-coded fallback key — an empty or
+  // unresolved secret is a fatal configuration error, not something to paper
+  // over with a predictable constant.
+  if (!authSecret) {
+    throw new Error(
+      'AUTH_SECRET is empty or could not be resolved. Refusing to start the server without an auth secret.'
+    );
+  }
+
   // Copy default db if it doesn't exist
   if (isPackaged && !fs.existsSync(dbPath)) {
     const defaultDbPath = path.join(unpackedPath, 'prisma/production.db');
@@ -169,7 +179,7 @@ async function startNextServer(port: number) {
     DATABASE_URL: 'file:' + dbPath,
     AUTH_TRUST_HOST: 'true',
     AUTH_URL: `http://localhost:${port}`,
-    AUTH_SECRET: authSecret || 'fallback-secret',
+    AUTH_SECRET: authSecret,
     APP_PASSWORD: appPassword || '',
     IMAGE_STORAGE_PATH: imageStoragePath,
     CONFIG_PATH: configPath,

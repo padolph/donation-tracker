@@ -21,9 +21,14 @@ jest.mock('electron', () => {
     quit: jest.fn(),
   };
 
+  const mockDialog = {
+    showErrorBox: jest.fn(),
+  };
+
   return {
     app: mockApp,
     BrowserWindow: mockBrowserWindow,
+    dialog: mockDialog,
   };
 });
 
@@ -240,6 +245,70 @@ describe('Electron Main Process', () => {
       }),
       expect.any(Function)
     );
+
+    // Clean up
+    app.isPackaged = false;
+  });
+
+  it('refuses to start the server when the auth secret resolves to an empty value', async () => {
+    const { app, dialog } = require('electron');
+    const fs = require('fs');
+    const child_process = require('child_process');
+
+    app.isPackaged = true;
+
+    // config.json carries no AUTH_SECRET and the legacy .secret file is empty,
+    // so the resolved secret is '' — the server must refuse to start rather than
+    // fall back to a key baked into the source.
+    (fs.readFileSync as jest.Mock).mockImplementation((p: string) => {
+      if (typeof p === 'string' && p.endsWith('.secret')) return '';
+      return '{}';
+    });
+
+    delete process.env.AUTH_SECRET;
+
+    require('../main');
+
+    // Wait for the ready promise to resolve and the startup check to run
+    await new Promise((resolve) => setTimeout(resolve, 50));
+
+    // Neither the migrations nor the server may be forked without a resolved secret.
+    expect(child_process.fork).not.toHaveBeenCalled();
+    // The failure is surfaced to the user instead of starting with a known key.
+    expect(dialog.showErrorBox).toHaveBeenCalled();
+
+    // Clean up
+    app.isPackaged = false;
+  });
+
+  it('passes the resolved auth secret to the server without a hard-coded fallback', async () => {
+    const { app } = require('electron');
+    const fs = require('fs');
+    const child_process = require('child_process');
+
+    app.isPackaged = true;
+
+    const configuredSecret = 'c'.repeat(64);
+    (fs.readFileSync as jest.Mock).mockImplementation((p: string) => {
+      if (typeof p === 'string' && p.endsWith('config.json')) {
+        return JSON.stringify({ AUTH_SECRET: configuredSecret });
+      }
+      return '{}';
+    });
+
+    delete process.env.AUTH_SECRET;
+
+    require('../main');
+
+    // Wait for the ready promise to resolve and the server to be forked
+    await new Promise((resolve) => setTimeout(resolve, 50));
+
+    // Two forks: migrations first, then the Next.js server. The server fork
+    // receives the resolved secret verbatim — never a source constant.
+    expect(child_process.fork).toHaveBeenCalledTimes(2);
+    const serverForkArgs = child_process.fork.mock.calls[1];
+    expect(serverForkArgs[1]).toEqual(['start', '-p', '3000']);
+    expect(serverForkArgs[2].env.AUTH_SECRET).toBe(configuredSecret);
 
     // Clean up
     app.isPackaged = false;
