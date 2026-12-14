@@ -56,19 +56,19 @@ That folder holds the database (`production.db`), your settings and hashed passw
 <details>
 <summary>Setting the password from the command line instead</summary>
 
-Launch the app once with the `APP_PASSWORD` environment variable. The password is hashed and saved to `config.json`, so later launches don't need it.
+Launch the app once with the `APP_PASSWORD` environment variable, set to a strong password of your choice. The password is hashed and saved to `config.json`, so later launches don't need it. Replace the example below with your own password — don't reuse a stock one.
 
 - **macOS:**
   ```bash
-  APP_PASSWORD=your_password /Applications/Donation\ Tracker.app/Contents/MacOS/Donation\ Tracker
+  APP_PASSWORD="<your-password>" /Applications/Donation\ Tracker.app/Contents/MacOS/Donation\ Tracker
   ```
 - **Windows (PowerShell):**
   ```powershell
-  $env:APP_PASSWORD="your_password"; & "$env:LOCALAPPDATA\Programs\donation-tracker\Donation Tracker.exe"
+  $env:APP_PASSWORD="<your-password>"; & "$env:LOCALAPPDATA\Programs\donation-tracker\Donation Tracker.exe"
   ```
 - **Linux:**
   ```bash
-  APP_PASSWORD=your_password donation-tracker
+  APP_PASSWORD="<your-password>" donation-tracker
   ```
 </details>
 
@@ -94,7 +94,7 @@ Edit [`docker-compose.yml`](docker-compose.yml) first to set your options. It ru
 docker run -d \
   --name donation-tracker \
   -p 3000:3000 \
-  -e APP_PASSWORD="your_secure_password" \
+  -e APP_PASSWORD="<your-password>" \
   -e NEXTAUTH_URL="http://<YOUR_SERVER_IP>:3000" \
   -v </path/to/local/storage>:/app/data \
   ghcr.io/padolph/donation-tracker:latest

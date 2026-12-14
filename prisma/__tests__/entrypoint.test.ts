@@ -147,4 +147,147 @@ describe('entrypoint.js script execution', () => {
       expect.any(Object)
     );
   });
+
+  describe('placeholder password rejection', () => {
+    // APP_PASSWORD is optional (the README documents it that way), so an unset
+    // or empty value must keep working: the password is then created in the
+    // browser on first launch. But a well-known placeholder left in the
+    // template is a real credential — the entrypoint must refuse to start
+    // before hashing it, not silently adopt it.
+
+    it('should exit non-zero when APP_PASSWORD equals the "your_secure_password" template placeholder', () => {
+      const consoleErrorSpy = jest
+        .spyOn(console, 'error')
+        .mockImplementation(() => {});
+      process.env.APP_PASSWORD = 'your_secure_password';
+      process.env.CONFIG_PATH = '/app/data/config.json';
+      mockExistsSync.mockReturnValue(true);
+      mockReadFileSync.mockReturnValue('{}');
+
+      try {
+        require('../../entrypoint.js');
+      } catch (e: any) {
+        if (e.message !== 'process.exit called') {
+          throw e;
+        }
+      }
+
+      expect(spyProcessExit).toHaveBeenCalledWith(1);
+      // Nothing may run with the placeholder: no migrations, no seed, no server.
+      expect(mockExecSync).not.toHaveBeenCalled();
+      expect(mockSpawn).not.toHaveBeenCalled();
+      // The failure is surfaced with a clear message naming the placeholder.
+      expect(consoleErrorSpy).toHaveBeenCalledWith(
+        expect.stringContaining('your_secure_password')
+      );
+      // The placeholder must never be hashed into config.json.
+      expect(mockWriteFileSync).not.toHaveBeenCalledWith(
+        expect.any(String),
+        expect.stringContaining('scrypt:'),
+        expect.any(String)
+      );
+    });
+
+    it('should exit non-zero when APP_PASSWORD equals the "your_password" example placeholder', () => {
+      const consoleErrorSpy = jest
+        .spyOn(console, 'error')
+        .mockImplementation(() => {});
+      process.env.APP_PASSWORD = 'your_password';
+      process.env.CONFIG_PATH = '/app/data/config.json';
+      mockExistsSync.mockReturnValue(true);
+      mockReadFileSync.mockReturnValue('{}');
+
+      try {
+        require('../../entrypoint.js');
+      } catch (e: any) {
+        if (e.message !== 'process.exit called') {
+          throw e;
+        }
+      }
+
+      expect(spyProcessExit).toHaveBeenCalledWith(1);
+      expect(mockExecSync).not.toHaveBeenCalled();
+      expect(mockSpawn).not.toHaveBeenCalled();
+      expect(consoleErrorSpy).toHaveBeenCalledWith(
+        expect.stringContaining('your_password')
+      );
+    });
+
+    it('should exit non-zero when config.json stores a placeholder password in plaintext', () => {
+      const consoleErrorSpy = jest
+        .spyOn(console, 'error')
+        .mockImplementation(() => {});
+      delete process.env.APP_PASSWORD;
+      process.env.CONFIG_PATH = '/app/data/config.json';
+      mockExistsSync.mockReturnValue(true);
+      mockReadFileSync.mockReturnValue('{"APP_PASSWORD": "your_password"}');
+
+      try {
+        require('../../entrypoint.js');
+      } catch (e: any) {
+        if (e.message !== 'process.exit called') {
+          throw e;
+        }
+      }
+
+      expect(spyProcessExit).toHaveBeenCalledWith(1);
+      expect(mockExecSync).not.toHaveBeenCalled();
+      expect(mockSpawn).not.toHaveBeenCalled();
+      expect(consoleErrorSpy).toHaveBeenCalledWith(
+        expect.stringContaining('your_password')
+      );
+    });
+
+    it('should proceed normally when APP_PASSWORD is unset', () => {
+      delete process.env.APP_PASSWORD;
+      process.env.CONFIG_PATH = '/app/data/config.json';
+      mockExistsSync.mockReturnValue(true);
+      mockReadFileSync.mockReturnValue('{}');
+
+      try {
+        require('../../entrypoint.js');
+      } catch (e: any) {
+        if (e.message !== 'process.exit called') {
+          throw e;
+        }
+      }
+
+      // No rejection: the full startup sequence runs to completion.
+      expect(mockExecSync).toHaveBeenCalledWith(
+        expect.stringContaining('migrate deploy'),
+        expect.any(Object)
+      );
+      expect(mockSpawn).toHaveBeenCalledWith(
+        'node',
+        ['server.js'],
+        expect.any(Object)
+      );
+    });
+
+    it('should proceed normally when APP_PASSWORD is an empty string', () => {
+      process.env.APP_PASSWORD = '';
+      process.env.CONFIG_PATH = '/app/data/config.json';
+      mockExistsSync.mockReturnValue(true);
+      mockReadFileSync.mockReturnValue('{}');
+
+      try {
+        require('../../entrypoint.js');
+      } catch (e: any) {
+        if (e.message !== 'process.exit called') {
+          throw e;
+        }
+      }
+
+      // An empty value is treated as unset — no rejection, no hashing.
+      expect(mockExecSync).toHaveBeenCalledWith(
+        expect.stringContaining('migrate deploy'),
+        expect.any(Object)
+      );
+      expect(mockSpawn).toHaveBeenCalledWith(
+        'node',
+        ['server.js'],
+        expect.any(Object)
+      );
+    });
+  });
 });
