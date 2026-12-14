@@ -16,6 +16,28 @@ if (fs.existsSync(configPath)) {
   }
 }
 
+// 1.5 Refuse to boot with a known placeholder password.
+// APP_PASSWORD is optional (see README): leave it unset and the password is
+// created in the browser on first launch. But a well-known placeholder left
+// in the template is a real credential — reject it here, before it is ever
+// hashed and adopted, instead of silently running with it.
+const PLACEHOLDER_PASSWORDS = new Set(['your_secure_password', 'your_password']);
+const passwordCandidates = [
+  config.APP_PASSWORD,
+  config.PASSWORD,
+  process.env.APP_PASSWORD,
+];
+const placeholderValue = passwordCandidates.find(
+  (value) => typeof value === 'string' && PLACEHOLDER_PASSWORDS.has(value)
+);
+if (placeholderValue !== undefined) {
+  console.error(
+    `Refusing to start: the password is set to the known placeholder value "${placeholderValue}".\n` +
+      'Set APP_PASSWORD to a real password, or leave it unset to create one in the browser on first launch.'
+  );
+  process.exit(1);
+}
+
 // 2. Ensure AUTH_SECRET exists in config.json
 if (!config.AUTH_SECRET) {
   config.AUTH_SECRET = crypto.randomBytes(32).toString('hex');
