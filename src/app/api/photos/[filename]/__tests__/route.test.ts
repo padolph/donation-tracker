@@ -2,6 +2,7 @@
 import { GET } from '../route';
 import { NextRequest } from 'next/server';
 import fs from 'fs/promises';
+import path from 'path';
 import { prisma } from '@/lib/prisma';
 
 jest.mock('fs/promises');
@@ -13,6 +14,12 @@ jest.mock('@/lib/prisma', () => ({
       findFirst: jest.fn(),
     },
   },
+}));
+
+// The route checks the session itself; default to a logged-in user.
+let mockSession: { user: { name: string } } | null = { user: { name: 'Test User' } };
+jest.mock('@/auth', () => ({
+  auth: () => Promise.resolve(mockSession),
 }));
 
 const mockPrisma = prisma as unknown as {
@@ -79,5 +86,46 @@ describe('GET /api/photos/[filename]', () => {
     const response = await GET(request, { params: Promise.resolve({ filename: 'test.jpg' }) });
 
     expect(response.status).toBe(404);
+  });
+
+  it('should serve the file for an authorized session', async () => {
+    (fs.readFile as jest.Mock).mockResolvedValue(Buffer.from('mock-data'));
+
+    const request = new NextRequest('http://localhost/api/photos/test.jpg');
+    const response = await GET(request, { params: Promise.resolve({ filename: 'test.jpg' }) });
+
+    expect(response.status).toBe(200);
+    const storageDir =
+      process.env.IMAGE_STORAGE_PATH || path.join(process.cwd(), 'storage', 'donations');
+    expect(fs.readFile).toHaveBeenCalledWith(path.join(storageDir, 'test.jpg'));
+  });
+
+  it('should return 404 when the file is missing for an authorized session', async () => {
+    (fs.readFile as jest.Mock).mockRejectedValue(new Error('ENOENT'));
+    mockPrisma.eventPhoto.findFirst.mockResolvedValue(null);
+
+    const request = new NextRequest('http://localhost/api/photos/test.jpg');
+    const response = await GET(request, { params: Promise.resolve({ filename: 'test.jpg' }) });
+
+    expect(response.status).toBe(404);
+  });
+});
+
+describe('GET /api/photos/[filename] when not logged in', () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+    mockSession = null;
+  });
+
+  afterEach(() => {
+    mockSession = { user: { name: 'Test User' } };
+  });
+
+  it('should return 401 without reading any file', async () => {
+    const request = new NextRequest('http://localhost/api/photos/test.jpg');
+    const response = await GET(request, { params: Promise.resolve({ filename: 'test.jpg' }) });
+
+    expect(response.status).toBe(401);
+    expect(fs.readFile).not.toHaveBeenCalled();
   });
 });
