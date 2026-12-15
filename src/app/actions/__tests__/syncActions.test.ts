@@ -6,6 +6,7 @@
 
 import { parseSyncPackage } from '@/app/actions/syncActions';
 import fs from 'fs/promises';
+import { UNAUTHORIZED_ERROR } from '@/lib/authGuard';
 
 // Mock revalidatePath
 jest.mock('next/cache', () => ({
@@ -97,9 +98,8 @@ describe('syncActions - parseSyncPackage', () => {
     (auth as jest.Mock).mockResolvedValue(null);
     const formData = createFormData(Buffer.from([]));
 
-    const result = await parseSyncPackage(formData) as any;
-    expect(result.success).toBe(false);
-    expect(result.error).toContain('Unauthorized');
+    const result = await parseSyncPackage(formData);
+    expect(result).toEqual({ success: false, error: UNAUTHORIZED_ERROR });
   });
 
   it('should fail if no file is provided', async () => {
@@ -373,9 +373,8 @@ describe('syncActions - importSyncPackage', () => {
     (auth as jest.Mock).mockResolvedValue(null);
     const formData = createFormData(Buffer.from([]));
 
-    const result = await importSyncPackage(formData) as any;
-    expect(result.success).toBe(false);
-    expect(result.error).toContain('Unauthorized');
+    const result = await importSyncPackage(formData);
+    expect(result).toEqual({ success: false, error: UNAUTHORIZED_ERROR });
   });
 
   it('should fail if zip file is invalid', async () => {

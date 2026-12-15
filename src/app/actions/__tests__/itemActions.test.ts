@@ -1,6 +1,7 @@
 import { searchItems, getCategories, getItemsByCategory, createCustomItem } from '../itemActions';
 import { prisma } from '@/lib/prisma';
 import { DeepMockProxy } from 'jest-mock-extended';
+import { UNAUTHORIZED_ERROR } from '@/lib/authGuard';
 
 // Server actions check the session themselves; default to a logged-in user.
 let mockSession: { user: { name: string } } | null = { user: { name: 'Test User' } };
@@ -198,7 +199,7 @@ describe('when not logged in', () => {
     ['createCustomItem', () => createCustomItem({ description: 'Hat', categoryName: 'Clothing', defaultHigh: 5, defaultMedium: 3 })],
   ])('%s returns Unauthorized without touching the database', async (_name, call) => {
     const result = await call();
-    expect(result).toEqual({ success: false, error: expect.stringContaining('Unauthorized') });
+    expect(result).toEqual({ success: false, error: UNAUTHORIZED_ERROR });
     expect(prismaMock.item.findMany).not.toHaveBeenCalled();
     expect(prismaMock.item.create).not.toHaveBeenCalled();
     expect(prismaMock.category.findMany).not.toHaveBeenCalled();

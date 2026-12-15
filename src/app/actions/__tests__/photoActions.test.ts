@@ -2,6 +2,7 @@ import { savePhoto } from '../photoActions';
 import { MAX_PHOTO_SIZE_BYTES } from '@/lib/photoLimits';
 import fs from 'fs/promises';
 import path from 'path';
+import { UNAUTHORIZED_ERROR } from '@/lib/authGuard';
 
 // Server actions check the session themselves; default to a logged-in user.
 let mockSession: { user: { name: string } } | null = { user: { name: 'Test User' } };
@@ -133,7 +134,7 @@ describe('when not logged in', () => {
   it('savePhoto returns Unauthorized without writing to disk', async () => {
     const file = { name: 'photo.jpg', arrayBuffer: jest.fn() } as unknown as File;
     const result = await savePhoto(file);
-    expect(result).toEqual({ success: false, error: expect.stringContaining('Unauthorized') });
+    expect(result).toEqual({ success: false, error: UNAUTHORIZED_ERROR });
     expect(fs.mkdir).not.toHaveBeenCalled();
     expect(fs.writeFile).not.toHaveBeenCalled();
   });
