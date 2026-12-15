@@ -56,8 +56,44 @@ export type ParseSyncResult =
   | { success: false; error: string };
 
 export type ImportSyncResult =
-  | { success: true }
+  | { success: true; imported: number; skipped: number }
   | { success: false; error: string };
+
+interface LineItemKey {
+  itemId: number;
+  quantity: number;
+  condition: string;
+  lockedValue: number;
+}
+
+/**
+ * Compares two lists of donated line items as multisets, keyed by
+ * (item ID, condition, quantity, locked value). Item IDs must already be
+ * remapped to their database equivalents before comparison, so the check is
+ * not fooled by the differing ID spaces of the export file and the database.
+ */
+function lineItemsMatch(a: LineItemKey[], b: LineItemKey[]): boolean {
+  const tally = (list: LineItemKey[]) => {
+    const counts = new Map<string, number>();
+    for (const item of list) {
+      const key = `${item.itemId}|${item.condition}|${item.quantity}|${item.lockedValue}`;
+      counts.set(key, (counts.get(key) ?? 0) + 1);
+    }
+    return counts;
+  };
+
+  const countsA = tally(a);
+  const countsB = tally(b);
+  if (countsA.size !== countsB.size) {
+    return false;
+  }
+  for (const [key, count] of countsA) {
+    if (countsB.get(key) !== count) {
+      return false;
+    }
+  }
+  return true;
+}
 
 export async function parseSyncPackage(formData: FormData): Promise<ParseSyncResult> {
   try {
@@ -195,6 +231,8 @@ export async function importSyncPackage(formData: FormData): Promise<ImportSyncR
 
   const { tempDir } = parseResult;
   const copiedFiles: string[] = [];
+  let importedCount = 0;
+  let skippedCount = 0;
 
   try {
     const metadataPath = path.join(tempDir, 'metadata.json');
@@ -353,6 +391,18 @@ export async function importSyncPackage(formData: FormData): Promise<ImportSyncR
           const exportedTotalValue = getExportedEventTotalValue(event);
           let isDuplicate = false;
 
+          // Line items of the exported event, with item IDs already remapped to
+          // their database equivalents so the multiset comparison is not fooled
+          // by the differing ID spaces of the export file and the database.
+          const exportedLineItems: LineItemKey[] = (metadata.donatedItems || [])
+            .filter((di: any) => di.eventId === event.id)
+            .map((di: any) => ({
+              itemId: itemMap.get(di.itemId) ?? di.itemId,
+              quantity: di.quantity,
+              condition: di.condition,
+              lockedValue: di.lockedValue,
+            }));
+
           for (const dbEvent of potentialDuplicates) {
             const dbEventDate = new Date(dbEvent.date);
             const dbTotalValue = getDbEventTotalValue(dbEvent);
@@ -386,16 +436,29 @@ export async function importSyncPackage(formData: FormData): Promise<ImportSyncR
                   break;
                 }
               } else {
-                isDuplicate = true;
-                break;
+                // ITEMS: two events are only duplicates when their line items
+                // match as a multiset, not merely when the totals agree.
+                const dbLineItems: LineItemKey[] = (dbEvent.items || []).map((di: any) => ({
+                  itemId: di.itemId,
+                  quantity: di.quantity,
+                  condition: di.condition,
+                  lockedValue: di.lockedValue,
+                }));
+                isDuplicate = lineItemsMatch(exportedLineItems, dbLineItems);
+                if (isDuplicate) {
+                  break;
+                }
               }
             }
           }
 
           if (isDuplicate) {
             // Skip duplicate event, its items, and photos
+            skippedCount += 1;
             continue;
           }
+
+          importedCount += 1;
 
           // Create new donation event
           const createdEvent = await tx.donationEvent.create({
@@ -461,7 +524,7 @@ export async function importSyncPackage(formData: FormData): Promise<ImportSyncR
 
     revalidatePath('/donations');
     revalidatePath('/');
-    return { success: true };
+    return { success: true, imported: importedCount, skipped: skippedCount };
   } catch (error) {
     // DB rollback is automatic under transaction. Clean up copied files on disk.
     for (const filePath of copiedFiles) {

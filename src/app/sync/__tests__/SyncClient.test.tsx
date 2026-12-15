@@ -118,13 +118,13 @@ describe('SyncClient', () => {
         photos: 1,
       },
     });
-    (importSyncPackage as jest.Mock).mockResolvedValueOnce({ success: true });
+    (importSyncPackage as jest.Mock).mockResolvedValueOnce({ success: true, imported: 1, skipped: 0 });
 
     render(<SyncClient />);
-    
+
     const file = new File(['mock content'], 'sync.dtpack', { type: 'application/octet-stream' });
     const input = screen.getByLabelText(/Select Package to Import/i);
-    
+
     fireEvent.change(input, { target: { files: [file] } });
 
     await waitFor(() => {
@@ -137,6 +137,41 @@ describe('SyncClient', () => {
     await waitFor(() => {
       expect(importSyncPackage).toHaveBeenCalled();
       expect(screen.getByText(/Data imported successfully/i)).toBeInTheDocument();
+      expect(screen.getByText(/1 event imported, 0 duplicates skipped/i)).toBeInTheDocument();
+    });
+  });
+
+  it('shows the skipped count in the success message after import', async () => {
+    (parseSyncPackage as jest.Mock).mockResolvedValueOnce({
+      success: true,
+      summary: {
+        categories: 1,
+        items: 1,
+        organizations: 1,
+        events: 3,
+        photos: 0,
+      },
+    });
+    (importSyncPackage as jest.Mock).mockResolvedValueOnce({ success: true, imported: 2, skipped: 1 });
+
+    render(<SyncClient />);
+
+    const file = new File(['mock content'], 'sync.dtpack', { type: 'application/octet-stream' });
+    const input = screen.getByLabelText(/Select Package to Import/i);
+
+    fireEvent.change(input, { target: { files: [file] } });
+
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: /Confirm Import & Merge/i })).toBeInTheDocument();
+    });
+
+    const confirmButton = screen.getByRole('button', { name: /Confirm Import & Merge/i });
+    fireEvent.click(confirmButton);
+
+    await waitFor(() => {
+      expect(importSyncPackage).toHaveBeenCalled();
+      expect(screen.getByText(/Data imported successfully/i)).toBeInTheDocument();
+      expect(screen.getByText(/2 events imported, 1 duplicate skipped/i)).toBeInTheDocument();
     });
   });
 

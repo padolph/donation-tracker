@@ -58,7 +58,9 @@ export default function SyncClient() {
     setIsImporting(false);
 
     if (result.success) {
-      setImportMessage({ type: 'success', text: 'Data imported successfully!' });
+      const { imported, skipped } = result;
+      const detail = ` ${imported} event${imported === 1 ? '' : 's'} imported, ${skipped} duplicate${skipped === 1 ? '' : 's'} skipped.`;
+      setImportMessage({ type: 'success', text: `Data imported successfully!${detail}` });
       setParseResult(null);
       setSelectedFile(null);
       
