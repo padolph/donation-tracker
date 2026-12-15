@@ -70,11 +70,13 @@ describe('organizationActions', () => {
 
       const result = await getOrganizations();
 
-      expect(result).toHaveLength(2);
-      expect(result[0].totalDonated).toBe(70); // (1*10) + (2*5) + 50
-      expect(result[0].donationCount).toBe(2);
-      expect(result[1].totalDonated).toBe(0);
-      expect(result[1].donationCount).toBe(0);
+      expect(result).toEqual({
+        success: true,
+        organizations: [
+          { id: 1, name: 'Org 1', address: null, taxId: null, totalDonated: 70, donationCount: 2 },
+          { id: 2, name: 'Org 2', address: '123 Main St', taxId: '12-3456789', totalDonated: 0, donationCount: 0 },
+        ],
+      });
       expect(prisma.organization.findMany).toHaveBeenCalledWith(expect.objectContaining({
         include: {
           donations: {
@@ -110,9 +112,13 @@ describe('organizationActions', () => {
 
       const result = await getOrganizations();
 
-      expect(result).toHaveLength(1);
+      expect(result).toEqual({
+        success: true,
+        organizations: [
+          { id: 1, name: 'Org 1', address: null, taxId: null, totalDonated: 10, donationCount: 1 },
+        ],
+      });
       // (50 * 0.14) + 3 = 7 + 3 = 10
-      expect(result[0].totalDonated).toBe(10);
     });
   });
 
@@ -193,8 +199,9 @@ describe('when not logged in', () => {
     mockSession = { user: { name: 'Test User' } };
   });
 
-  it('getOrganizations rejects with Unauthorized without querying', async () => {
-    await expect(getOrganizations()).rejects.toThrow('Unauthorized');
+  it('getOrganizations returns Unauthorized without querying', async () => {
+    const result = await getOrganizations();
+    expect(result).toEqual({ success: false, error: expect.stringContaining('Unauthorized') });
     expect(prisma.organization.findMany).not.toHaveBeenCalled();
   });
 

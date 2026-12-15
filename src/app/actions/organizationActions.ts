@@ -1,6 +1,6 @@
 'use server';
 
-import { requireAuth, isAuthenticated, UNAUTHORIZED_ERROR } from '@/lib/authGuard';
+import { isAuthenticated, UNAUTHORIZED_ERROR } from '@/lib/authGuard';
 import { prisma } from '@/lib/prisma';
 import { revalidatePath } from 'next/cache';
 
@@ -12,43 +12,61 @@ interface OrganizationData {
 }
 
 export async function getOrganizations() {
-  await requireAuth();
+  if (!(await isAuthenticated())) {
+    return { success: false, error: UNAUTHORIZED_ERROR };
+  }
 
-  const organizations = await prisma.organization.findMany({
-    include: {
-      donations: {
-        include: {
-          items: true,
+  try {
+    const organizations = await prisma.organization.findMany({
+      include: {
+        donations: {
+          include: {
+            items: true,
+          },
         },
       },
-    },
-    orderBy: {
-      name: 'asc',
-    },
-  });
+      orderBy: {
+        name: 'asc',
+      },
+    });
 
-  return organizations.map((org) => {
-    let totalDonated = 0;
-    for (const donation of org.donations) {
-      if (donation.type === 'MILEAGE') {
-        totalDonated += (donation.milesDriven || 0) * (donation.mileageRate || 0.14) + (donation.parkingAndTolls || 0);
-      } else if (donation.cashAmount) {
-        totalDonated += donation.cashAmount;
+    const mappedOrganizations = organizations.map((org) => {
+      let totalDonated = 0;
+      for (const donation of org.donations) {
+        if (donation.type === 'MILEAGE') {
+          totalDonated += (donation.milesDriven || 0) * (donation.mileageRate || 0.14) + (donation.parkingAndTolls || 0);
+        } else if (donation.cashAmount) {
+          totalDonated += donation.cashAmount;
+        }
+        for (const item of donation.items) {
+          totalDonated += item.lockedValue * item.quantity;
+        }
       }
-      for (const item of donation.items) {
-        totalDonated += item.lockedValue * item.quantity;
-      }
+
+      return {
+        id: org.id,
+        name: org.name,
+        address: org.address,
+        taxId: org.taxId,
+        totalDonated,
+        donationCount: org.donations.length,
+      };
+    });
+
+    return { success: true, organizations: mappedOrganizations };
+  } catch (error) {
+    console.error('CRITICAL: getOrganizations failed', error);
+
+    let message = 'An unexpected error occurred while fetching organizations.';
+    if (error instanceof Error) {
+      message = error.message;
     }
 
     return {
-      id: org.id,
-      name: org.name,
-      address: org.address,
-      taxId: org.taxId,
-      totalDonated,
-      donationCount: org.donations.length,
+      success: false,
+      error: message,
     };
-  });
+  }
 }
 
 export async function createOrganization(data: OrganizationData) {

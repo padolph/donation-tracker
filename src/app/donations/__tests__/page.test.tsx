@@ -28,7 +28,7 @@ describe('DonationsPage', () => {
     const mockOrganizations = [{ id: 1, name: 'Org 1' }];
     const mockDonations = [{ id: 10, type: 'ITEMS' }];
 
-    (getOrganizations as jest.Mock).mockResolvedValue(mockOrganizations);
+    (getOrganizations as jest.Mock).mockResolvedValue({ success: true, organizations: mockOrganizations });
     (getDonations as jest.Mock).mockResolvedValue({ success: true, donations: mockDonations });
 
     // Since it's a Server Component, we await the result

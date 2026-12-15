@@ -1,6 +1,7 @@
 import { Suspense } from 'react';
 import { getOrganizations } from '@/app/actions/organizationActions';
 import { getDonationById } from '@/app/actions/donationActions';
+import { unwrapResult } from '@/lib/actionResult';
 import DonationBuilder from '@/app/donations/new/DonationBuilder';
 import { notFound } from 'next/navigation';
 
@@ -25,10 +26,12 @@ export default async function EditDonationPage({
     notFound();
   }
 
+  const organizations = unwrapResult(orgResult, 'organizations', []);
+
   return (
     <Suspense fallback={<div className="p-4 sm:p-8 max-w-5xl mx-auto text-white/50">Loading form...</div>}>
-      <DonationBuilder 
-        initialOrganizations={orgResult}
+      <DonationBuilder
+        initialOrganizations={organizations}
         initialDonation={donationResult.donation}
       />
     </Suspense>
