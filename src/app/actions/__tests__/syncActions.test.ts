@@ -197,6 +197,37 @@ describe('syncActions - parseSyncPackage', () => {
     expect(result.error).toContain('Path traversal detected');
   });
 
+  it('should reject a traversal entry name in the write pass even if the validate pass saw a safe name (defense in depth)', async () => {
+    // Simulate a bypassed validate pass: the entry reports a safe name when the
+    // validate pass reads it, then a malicious name when the write pass reads it.
+    // The write loop must perform its own containment check and refuse to write.
+    let readCount = 0;
+    const spyWriteFile = jest.spyOn(fs, 'writeFile');
+    const statefulEntry = {
+      get entryName(): string {
+        readCount += 1;
+        return readCount === 1 ? 'safe-entry.txt' : '../outside-write.txt';
+      },
+      isDirectory: false,
+      header: { size: 100 },
+      getData: () => Buffer.from('malicious'),
+    };
+
+    useCustomMock = true;
+    mockGetEntries.mockReturnValue([statefulEntry] as any);
+
+    // The buffer only needs a valid ZIP structure; the entry list is mocked.
+    const zipBuffer = createMockZipBuffer({ 'metadata.json': '{}' });
+    const formData = createFormData(zipBuffer);
+    const result = await parseSyncPackage(formData) as any;
+
+    expect(result.success).toBe(false);
+    expect(result.error).toContain('Path traversal detected: ../outside-write.txt');
+    // The write pass must never have attempted to write the traversal path.
+    expect(spyWriteFile).not.toHaveBeenCalled();
+    spyWriteFile.mockRestore();
+  });
+
   it('should fail zip bomb validation if there are too many files', async () => {
     const zip = new (jest.requireActual('adm-zip') as any)();
     zip.addFile('metadata.json', Buffer.from('{}'));
