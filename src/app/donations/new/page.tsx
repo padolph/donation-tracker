@@ -1,6 +1,7 @@
 import { Suspense } from 'react';
 import DonationBuilder from './DonationBuilder';
 import { getOrganizations } from '@/app/actions/organizationActions';
+import { unwrapResult } from '@/lib/actionResult';
 
 export default async function NewDonationPage({
   searchParams,
@@ -9,7 +10,7 @@ export default async function NewDonationPage({
 }) {
   const resolvedParams = await searchParams;
   const organizationsResult = await getOrganizations();
-  const organizations = organizationsResult.success && organizationsResult.organizations ? organizationsResult.organizations : [];
+  const organizations = unwrapResult(organizationsResult, 'organizations', []);
   const key = `${resolvedParams.type || ''}-${resolvedParams.orgId || ''}-${resolvedParams.date || ''}`;
 
   return (

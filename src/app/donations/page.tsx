@@ -2,6 +2,7 @@ import React from 'react';
 import DonationsClient, { DonationEvent } from './DonationsClient';
 import { getDonations } from '@/app/actions/donationActions';
 import { getOrganizations } from '@/app/actions/organizationActions';
+import { unwrapResult } from '@/lib/actionResult';
 
 export default async function DonationsPage() {
   const [donationsResult, organizationsResult] = await Promise.all([
@@ -9,8 +10,8 @@ export default async function DonationsPage() {
     getOrganizations(),
   ]);
 
-  const donations = donationsResult.success && donationsResult.donations ? donationsResult.donations : [];
-  const organizations = organizationsResult.success && organizationsResult.organizations ? organizationsResult.organizations : [];
+  const donations = unwrapResult(donationsResult, 'donations', []);
+  const organizations = unwrapResult(organizationsResult, 'organizations', []);
 
   return (
     <DonationsClient
