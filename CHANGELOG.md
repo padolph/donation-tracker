@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.10.10](https://github.com/padolph/donation-tracker/compare/v1.10.9...v1.10.10) (2026-12-15)
+
+
+### Bug Fixes
+
+* **sync:** compare ITEMS line items as a multiset and surface skipped count ([3f0d5c9](https://github.com/padolph/donation-tracker/commit/3f0d5c9304240daaa39925dbb70808ce0ffe9363))
+* **sync:** compare ITEMS line items as a multiset and surface skipped count ([b0e9b60](https://github.com/padolph/donation-tracker/commit/b0e9b60592c8b537d95655bbf343b50a3aaaf5c0))
+
 ## [1.10.9](https://github.com/padolph/donation-tracker/compare/v1.10.8...v1.10.9) (2026-12-15)
 
 
