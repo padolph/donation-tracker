@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.10.11](https://github.com/padolph/donation-tracker/compare/v1.10.10...v1.10.11) (2026-12-15)
+
+
+### Bug Fixes
+
+* **deps:** bump semver to patched releases (alert [#143](https://github.com/padolph/donation-tracker/issues/143)) ([#297](https://github.com/padolph/donation-tracker/issues/297)) ([7765c03](https://github.com/padolph/donation-tracker/commit/7765c0369c5a275baa0842bcb880965118bb3df7))
+
 ## [1.10.10](https://github.com/padolph/donation-tracker/compare/v1.10.9...v1.10.10) (2026-12-15)
 
 
