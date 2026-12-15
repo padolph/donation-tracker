@@ -25,10 +25,12 @@ export default async function EditDonationPage({
     notFound();
   }
 
+  const organizations = orgResult.success && orgResult.organizations ? orgResult.organizations : [];
+
   return (
     <Suspense fallback={<div className="p-4 sm:p-8 max-w-5xl mx-auto text-white/50">Loading form...</div>}>
-      <DonationBuilder 
-        initialOrganizations={orgResult}
+      <DonationBuilder
+        initialOrganizations={organizations}
         initialDonation={donationResult.donation}
       />
     </Suspense>

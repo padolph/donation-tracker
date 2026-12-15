@@ -8,7 +8,8 @@ export default async function NewDonationPage({
   searchParams: Promise<{ type?: string; orgId?: string; date?: string }>;
 }) {
   const resolvedParams = await searchParams;
-  const organizations = await getOrganizations();
+  const organizationsResult = await getOrganizations();
+  const organizations = organizationsResult.success && organizationsResult.organizations ? organizationsResult.organizations : [];
   const key = `${resolvedParams.type || ''}-${resolvedParams.orgId || ''}-${resolvedParams.date || ''}`;
 
   return (
