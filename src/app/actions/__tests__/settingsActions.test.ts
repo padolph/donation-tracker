@@ -2,6 +2,7 @@ import { getSettings, updateSettings } from '../settingsActions';
 import { prisma } from '@/lib/prisma';
 import { revalidatePath } from 'next/cache';
 import path from 'path';
+import { UNAUTHORIZED_ERROR } from '@/lib/authGuard';
 
 // Server actions check the session themselves; default to a logged-in user.
 let mockSession: { user: { name: string } } | null = { user: { name: 'Test User' } };
@@ -209,7 +210,7 @@ describe('when not logged in', () => {
     ['updateSettings', () => updateSettings({ marginalTaxRate: 0.3 })],
   ])('%s returns Unauthorized without touching the database', async (_name, call) => {
     const result = await call();
-    expect(result).toEqual({ success: false, error: expect.stringContaining('Unauthorized') });
+    expect(result).toEqual({ success: false, error: UNAUTHORIZED_ERROR });
     expect(prisma.appSettings.findUnique).not.toHaveBeenCalled();
     expect(prisma.appSettings.upsert).not.toHaveBeenCalled();
     expect(revalidatePath).not.toHaveBeenCalled();

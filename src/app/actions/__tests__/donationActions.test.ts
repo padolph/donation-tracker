@@ -1,6 +1,7 @@
 import { saveDonation, getDonations, deleteDonation, getDonationById, updateDonation } from '../donationActions';
 import fs from 'fs/promises';
 import path from 'path';
+import { UNAUTHORIZED_ERROR } from '@/lib/authGuard';
 
 // Server actions check the session themselves; default to a logged-in user.
 let mockSession: { user: { name: string } } | null = { user: { name: 'Test User' } };
@@ -596,7 +597,7 @@ describe('when not logged in', () => {
     ['updateDonation', () => updateDonation(1, data)],
   ])('%s returns Unauthorized without touching the database', async (_name, call) => {
     const result = await call();
-    expect(result).toEqual({ success: false, error: expect.stringContaining('Unauthorized') });
+    expect(result).toEqual({ success: false, error: UNAUTHORIZED_ERROR });
     expect(prisma.donationEvent.create).not.toHaveBeenCalled();
     expect(prisma.donationEvent.findMany).not.toHaveBeenCalled();
     expect(prisma.donationEvent.findUnique).not.toHaveBeenCalled();

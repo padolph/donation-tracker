@@ -1,6 +1,7 @@
 import { getOrganizations, createOrganization, updateOrganization, deleteOrganization } from '../organizationActions';
 import { prisma } from '@/lib/prisma';
 import { revalidatePath } from 'next/cache';
+import { UNAUTHORIZED_ERROR } from '@/lib/authGuard';
 
 // Server actions check the session themselves; default to a logged-in user.
 let mockSession: { user: { name: string } } | null = { user: { name: 'Test User' } };
@@ -201,7 +202,7 @@ describe('when not logged in', () => {
 
   it('getOrganizations returns Unauthorized without querying', async () => {
     const result = await getOrganizations();
-    expect(result).toEqual({ success: false, error: expect.stringContaining('Unauthorized') });
+    expect(result).toEqual({ success: false, error: UNAUTHORIZED_ERROR });
     expect(prisma.organization.findMany).not.toHaveBeenCalled();
   });
 
@@ -211,7 +212,7 @@ describe('when not logged in', () => {
     ['deleteOrganization', () => deleteOrganization(1)],
   ])('%s returns Unauthorized without touching the database', async (_name, call) => {
     const result = await call();
-    expect(result).toEqual({ success: false, error: expect.stringContaining('Unauthorized') });
+    expect(result).toEqual({ success: false, error: UNAUTHORIZED_ERROR });
     expect(prisma.organization.create).not.toHaveBeenCalled();
     expect(prisma.organization.update).not.toHaveBeenCalled();
     expect(prisma.organization.delete).not.toHaveBeenCalled();

@@ -1,4 +1,5 @@
 import { getReportData } from '../reportActions';
+import { UNAUTHORIZED_ERROR } from '@/lib/authGuard';
 
 // Server actions check the session themselves; default to a logged-in user.
 let mockSession: { user: { name: string } } | null = { user: { name: 'Test User' } };
@@ -202,7 +203,7 @@ describe('when not logged in', () => {
 
   it('getReportData returns Unauthorized without querying', async () => {
     const result = await getReportData(2026);
-    expect(result).toEqual({ success: false, error: expect.stringContaining('Unauthorized') });
+    expect(result).toEqual({ success: false, error: UNAUTHORIZED_ERROR });
     expect(prisma.donationEvent.findMany).not.toHaveBeenCalled();
   });
 });
