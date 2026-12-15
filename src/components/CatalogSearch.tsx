@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useTransition, useRef } from 'react';
 import { searchItems } from '@/app/actions/itemActions';
+import { unwrapResult } from '@/lib/actionResult';
 
 interface Item {
   id: number;
@@ -35,7 +36,8 @@ export default function CatalogSearch({ onSelectItem, className }: Props) {
 
     const timer = setTimeout(() => {
       startTransition(async () => {
-        const items = await searchItems(query);
+        const result = await searchItems(query);
+        const items = unwrapResult(result, 'items', []);
         setResults(items as unknown as Item[]);
         setHighlightedIndex(-1);
       });

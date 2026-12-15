@@ -16,7 +16,7 @@ describe('CatalogBrowse', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
-    (getCategories as jest.Mock).mockResolvedValue(mockCategories);
+    (getCategories as jest.Mock).mockResolvedValue({ success: true, categories: mockCategories });
   });
 
   it('renders categories on initial load', async () => {
@@ -31,7 +31,7 @@ describe('CatalogBrowse', () => {
       { id: 101, description: "Clothing: Men's: Suit", category: { name: 'Clothing' }, defaultHigh: 100, defaultMedium: 50 },
       { id: 102, description: "Clothing: Women's: Dress", category: { name: 'Clothing' }, defaultHigh: 80, defaultMedium: 40 },
     ];
-    (getItemsByCategory as jest.Mock).mockResolvedValue(mockItems);
+    (getItemsByCategory as jest.Mock).mockResolvedValue({ success: true, items: mockItems });
 
     render(<CatalogBrowse onSelectItem={mockOnSelectItem} />);
     
@@ -54,7 +54,7 @@ describe('CatalogBrowse', () => {
     const mockItems = [
       { id: 101, description: "Clothing: Shirt", category: { name: 'Clothing' }, defaultHigh: 20, defaultMedium: 10 },
     ];
-    (getItemsByCategory as jest.Mock).mockResolvedValue(mockItems);
+    (getItemsByCategory as jest.Mock).mockResolvedValue({ success: true, items: mockItems });
 
     render(<CatalogBrowse onSelectItem={mockOnSelectItem} />);
     
@@ -69,7 +69,7 @@ describe('CatalogBrowse', () => {
     const mockItems = [
       { id: 101, description: "Clothing: Men's: Suit", category: { name: 'Clothing' }, defaultHigh: 100, defaultMedium: 50 },
     ];
-    (getItemsByCategory as jest.Mock).mockResolvedValue(mockItems);
+    (getItemsByCategory as jest.Mock).mockResolvedValue({ success: true, items: mockItems });
 
     render(<CatalogBrowse onSelectItem={mockOnSelectItem} />);
     

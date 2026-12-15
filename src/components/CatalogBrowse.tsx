@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { getCategories, getItemsByCategory } from '@/app/actions/itemActions';
+import { unwrapResult } from '@/lib/actionResult';
 
 interface Item {
   id: number;
@@ -38,8 +39,8 @@ export default function CatalogBrowse({ onSelectItem, className }: Props) {
 
   useEffect(() => {
     const loadCategories = async () => {
-      const data = await getCategories();
-      setCategories(data);
+      const result = await getCategories();
+      setCategories(unwrapResult(result, 'categories', []));
       setIsLoading(false);
     };
     loadCategories();
@@ -49,7 +50,8 @@ export default function CatalogBrowse({ onSelectItem, className }: Props) {
     if (selectedCategoryId !== null) {
       const loadItems = async () => {
         setIsLoading(true);
-        const data = await getItemsByCategory(selectedCategoryId);
+        const result = await getItemsByCategory(selectedCategoryId);
+        const data = unwrapResult(result, 'items', []);
         
         // Build hierarchy
         const root: HierarchyNode = { name: 'root', subcategories: new Map(), items: [] };
