@@ -12,6 +12,37 @@ import { revalidatePath } from 'next/cache';
 
 // Helper definitions
 
+/**
+ * Validates a ZIP entry name and resolves it against the extraction base
+ * directory (defense in depth: both the validate pass and the write pass call
+ * this, so neither pass trusts the other).
+ *
+ * Returns the resolved absolute target path, or null if the name is unsafe
+ * (empty, absolute, or containing path traversal segments).
+ */
+function assertSafeEntryName(entryName: string, baseDir: string): string | null {
+  // Sanitization check to satisfy CodeQL's Zip Slip sanitizer patterns
+  const normalized = entryName.replace(/\\/g, '/');
+  if (
+    !entryName ||
+    path.isAbsolute(entryName) ||
+    normalized.startsWith('/') ||
+    entryName.includes('..') ||
+    entryName.indexOf('..') !== -1
+  ) {
+    return null;
+  }
+
+  const targetPath = path.resolve(baseDir, entryName);
+  const baseResolved = path.resolve(baseDir);
+  const basePrefix = `${baseResolved}${path.sep}`;
+  if (targetPath !== baseResolved && !targetPath.startsWith(basePrefix)) {
+    return null;
+  }
+
+  return targetPath;
+}
+
 export interface ParseSyncSummary {
   categories: number;
   items: number;
@@ -78,24 +109,7 @@ export async function parseSyncPackage(formData: FormData): Promise<ParseSyncRes
     for (const entry of entries) {
       const entryName = entry.entryName;
 
-      // Sanitization check to satisfy CodeQL's Zip Slip sanitizer patterns
-      const normalized = entryName.replace(/\\/g, '/');
-      if (
-        !entryName ||
-        path.isAbsolute(entryName) ||
-        normalized.startsWith('/') ||
-        entryName.includes('..') ||
-        entryName.indexOf('..') !== -1
-      ) {
-        await fs.rm(resolvedTempDir, { recursive: true, force: true });
-        return { success: false, error: `Path traversal detected: ${entryName}` };
-      }
-
-      // Path traversal check
-      const targetPath = path.resolve(resolvedTempDir, entryName);
-      const baseResolved = path.resolve(resolvedTempDir);
-      const basePrefix = `${baseResolved}${path.sep}`;
-      if (targetPath !== baseResolved && !targetPath.startsWith(basePrefix)) {
+      if (assertSafeEntryName(entryName, resolvedTempDir) === null) {
         await fs.rm(resolvedTempDir, { recursive: true, force: true });
         return { success: false, error: `Path traversal detected: ${entryName}` };
       }
@@ -120,23 +134,8 @@ export async function parseSyncPackage(formData: FormData): Promise<ParseSyncRes
 
       const entryName = entry.entryName;
 
-      // Sanitization check to satisfy CodeQL's Zip Slip sanitizer patterns
-      const normalized = entryName.replace(/\\/g, '/');
-      if (
-        !entryName ||
-        path.isAbsolute(entryName) ||
-        normalized.startsWith('/') ||
-        entryName.includes('..') ||
-        entryName.indexOf('..') !== -1
-      ) {
-        await fs.rm(resolvedTempDir, { recursive: true, force: true });
-        return { success: false, error: `Path traversal detected: ${entryName}` };
-      }
-
-      const targetPath = path.resolve(resolvedTempDir, entryName);
-      const baseResolved = path.resolve(resolvedTempDir);
-      const basePrefix = `${baseResolved}${path.sep}`;
-      if (targetPath !== baseResolved && !targetPath.startsWith(basePrefix)) {
+      const targetPath = assertSafeEntryName(entryName, resolvedTempDir);
+      if (targetPath === null) {
         await fs.rm(resolvedTempDir, { recursive: true, force: true });
         return { success: false, error: `Path traversal detected: ${entryName}` };
       }
