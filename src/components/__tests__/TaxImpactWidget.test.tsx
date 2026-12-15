@@ -5,9 +5,34 @@ import TaxImpactWidget from '../TaxImpactWidget';
 describe('TaxImpactWidget', () => {
   it('renders default state correctly for non-2026 years', () => {
     render(<TaxImpactWidget taxSavings={544.16} marginalTaxRate={0.32} year={2025} calculationState="default" />);
-    
+
     expect(screen.getByText('$544.16')).toBeInTheDocument();
     expect(screen.getByText(/32(\.0)?%/)).toBeInTheDocument();
+    expect(screen.getByText(/You can adjust this in the settings/i)).toBeInTheDocument();
+  });
+
+  it('does not render the room breakdown for a pre-2026 year with default state', () => {
+    render(
+      <TaxImpactWidget
+        taxSavings={640}
+        marginalTaxRate={0.32}
+        year={2025}
+        calculationState="default"
+        cashRoomRemaining={59000}
+        physicalRoomRemaining={49000}
+        assetRoomRemaining={30000}
+      />
+    );
+
+    // The room breakdown only renders for OBBBA years (>= 2026) with an
+    // active or maxed state, so none of its labels appear for 2025/default.
+    expect(screen.queryByText('Cash Room Remaining:')).not.toBeInTheDocument();
+    expect(screen.queryByText('Physical Items Room Remaining:')).not.toBeInTheDocument();
+    expect(screen.queryByText('Stock/Asset Room Remaining:')).not.toBeInTheDocument();
+    expect(screen.queryByText(/within statutory/i)).not.toBeInTheDocument();
+
+    // The savings figure and the non-OBBBA helper text still render.
+    expect(screen.getByText('$640.00')).toBeInTheDocument();
     expect(screen.getByText(/You can adjust this in the settings/i)).toBeInTheDocument();
   });
 

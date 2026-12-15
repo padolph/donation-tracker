@@ -28,6 +28,15 @@ describe('Calculator Strategy Resolver', () => {
     const result = calculateTaxSavings(2025, input);
     expect(result.state).toBe('default');
     expect(result.taxSavings).toBe(640);
+
+    // Pre-2026 years have no OBBBA limits, so the room/floor fields are
+    // undefined and the UI renders the non-OBBBA helper text instead.
+    expect(result.floor).toBeUndefined();
+    expect(result.floorRemaining).toBeUndefined();
+    expect(result.allowedContributionsRemaining).toBeUndefined();
+    expect(result.cashRoomRemaining).toBeUndefined();
+    expect(result.physicalRoomRemaining).toBeUndefined();
+    expect(result.assetRoomRemaining).toBeUndefined();
   });
 
   it('handles year passed as a string', () => {
