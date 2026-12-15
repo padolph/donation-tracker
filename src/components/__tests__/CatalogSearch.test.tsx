@@ -22,7 +22,7 @@ describe('CatalogSearch', () => {
     const mockItems = [
       { id: 1, description: 'Winter Coat', category: { name: 'Clothing' }, defaultHigh: 50, defaultMedium: 25 },
     ];
-    (searchItems as jest.Mock).mockResolvedValue(mockItems);
+    (searchItems as jest.Mock).mockResolvedValue({ success: true, items: mockItems });
 
     render(<CatalogSearch onSelectItem={mockOnSelectItem} />);
     const input = screen.getByPlaceholderText(/e\.g\. Men's Suit/i);
@@ -43,7 +43,7 @@ describe('CatalogSearch', () => {
     const mockItems = [
       { id: 1, description: 'Winter Coat', category: { name: 'Clothing' }, defaultHigh: 50, defaultMedium: 25 },
     ];
-    (searchItems as jest.Mock).mockResolvedValue(mockItems);
+    (searchItems as jest.Mock).mockResolvedValue({ success: true, items: mockItems });
 
     render(<CatalogSearch onSelectItem={mockOnSelectItem} />);
     const input = screen.getByPlaceholderText(/e\.g\. Men's Suit/i);
@@ -63,7 +63,7 @@ describe('CatalogSearch', () => {
       { id: 1, description: 'Winter Coat', category: { name: 'Clothing' }, defaultHigh: 50, defaultMedium: 25 },
       { id: 2, description: 'Winter Boots', category: { name: 'Footwear' }, defaultHigh: 60, defaultMedium: 30 },
     ];
-    (searchItems as jest.Mock).mockResolvedValue(mockItems);
+    (searchItems as jest.Mock).mockResolvedValue({ success: true, items: mockItems });
 
     render(<CatalogSearch onSelectItem={mockOnSelectItem} />);
     const input = screen.getByPlaceholderText(/e\.g\. Men's Suit/i);
@@ -85,7 +85,7 @@ describe('CatalogSearch', () => {
     const mockItems = [
       { id: 1, description: 'Winter Coat', category: { name: 'Clothing' }, defaultHigh: 50, defaultMedium: 25 },
     ];
-    (searchItems as jest.Mock).mockResolvedValue(mockItems);
+    (searchItems as jest.Mock).mockResolvedValue({ success: true, items: mockItems });
 
     render(<CatalogSearch onSelectItem={mockOnSelectItem} />);
     const input = screen.getByPlaceholderText(/e\.g\. Men's Suit/i);

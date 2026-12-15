@@ -20,6 +20,7 @@ const prismaMock = prisma as unknown as DeepMockProxy<typeof prisma>;
 
 beforeEach(() => {
   prismaMock.item.findMany.mockReset();
+  prismaMock.item.create.mockReset();
   prismaMock.category.findMany.mockReset();
 });
 
@@ -54,13 +55,21 @@ describe('itemActions', () => {
           ],
         },
       }));
-      expect(result).toEqual(mockItems);
+      expect(result).toEqual({ success: true, items: mockItems });
     });
 
-    it('should return an empty array if no query is provided', async () => {
+    it('should return an empty items list if no query is provided', async () => {
       const result = await searchItems('');
-      expect(result).toEqual([]);
+      expect(result).toEqual({ success: true, items: [] });
       expect(prismaMock.item.findMany).not.toHaveBeenCalled();
+    });
+
+    it('should return a failure object if the database throws', async () => {
+      prismaMock.item.findMany.mockRejectedValue(new Error('DB Error'));
+
+      const result = await searchItems('Winter');
+
+      expect(result).toEqual({ success: false, error: 'DB Error' });
     });
   });
 
@@ -77,7 +86,15 @@ describe('itemActions', () => {
       expect(prismaMock.category.findMany).toHaveBeenCalledWith({
         orderBy: { name: 'asc' },
       });
-      expect(result).toEqual(mockCategories);
+      expect(result).toEqual({ success: true, categories: mockCategories });
+    });
+
+    it('should return a failure object if the database throws', async () => {
+      prismaMock.category.findMany.mockRejectedValue(new Error('DB Error'));
+
+      const result = await getCategories();
+
+      expect(result).toEqual({ success: false, error: 'DB Error' });
     });
   });
 
@@ -95,7 +112,71 @@ describe('itemActions', () => {
         include: { category: true },
         orderBy: { description: 'asc' },
       });
-      expect(result).toEqual(mockItems);
+      expect(result).toEqual({ success: true, items: mockItems });
+    });
+
+    it('should return a failure object if the database throws', async () => {
+      prismaMock.item.findMany.mockRejectedValue(new Error('DB Error'));
+
+      const result = await getItemsByCategory(1);
+
+      expect(result).toEqual({ success: false, error: 'DB Error' });
+    });
+  });
+
+  describe('createCustomItem', () => {
+    it('should create the item, link it to its category, and return it', async () => {
+      const mockItem = {
+        id: 99,
+        description: 'Vintage Radio',
+        leafName: 'Vintage Radio',
+        categoryId: 5,
+        defaultHigh: 40,
+        defaultMedium: 20,
+        userHigh: null,
+        userMedium: null,
+        isCustomItem: true,
+        category: { id: 5, name: 'Electronics' },
+      };
+      prismaMock.item.create.mockResolvedValue(mockItem as never);
+
+      const result = await createCustomItem({
+        description: 'Vintage Radio',
+        categoryName: 'Electronics',
+        defaultHigh: 40,
+        defaultMedium: 20,
+      });
+
+      expect(prismaMock.item.create).toHaveBeenCalledWith({
+        data: {
+          description: 'Vintage Radio',
+          leafName: 'Vintage Radio',
+          defaultHigh: 40,
+          defaultMedium: 20,
+          isCustomItem: true,
+          category: {
+            connectOrCreate: {
+              where: { name: 'Electronics' },
+              create: { name: 'Electronics' },
+            },
+          },
+        },
+        include: { category: true },
+      });
+      expect(result).toEqual({ success: true, item: mockItem });
+    });
+
+    it('should return a failure object if the database throws', async () => {
+      prismaMock.item.create.mockRejectedValue(new Error('Unique constraint'));
+
+      const result = await createCustomItem({
+        description: 'Vintage Radio',
+        categoryName: 'Electronics',
+        defaultHigh: 40,
+        defaultMedium: 20,
+      });
+
+      expect(result).toEqual({ success: false, error: 'Unique constraint' });
     });
   });
 });
@@ -115,8 +196,9 @@ describe('when not logged in', () => {
     ['getCategories', () => getCategories()],
     ['getItemsByCategory', () => getItemsByCategory(1)],
     ['createCustomItem', () => createCustomItem({ description: 'Hat', categoryName: 'Clothing', defaultHigh: 5, defaultMedium: 3 })],
-  ])('%s rejects with Unauthorized without touching the database', async (_name, call) => {
-    await expect(call()).rejects.toThrow('Unauthorized');
+  ])('%s returns Unauthorized without touching the database', async (_name, call) => {
+    const result = await call();
+    expect(result).toEqual({ success: false, error: expect.stringContaining('Unauthorized') });
     expect(prismaMock.item.findMany).not.toHaveBeenCalled();
     expect(prismaMock.item.create).not.toHaveBeenCalled();
     expect(prismaMock.category.findMany).not.toHaveBeenCalled();

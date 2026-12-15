@@ -86,16 +86,17 @@ describe('DonationBuilder Page', () => {
     mockGet.mockReturnValue(null);
     (saveDonation as jest.Mock).mockResolvedValue({ success: true, donation: { id: 1 } });
     (savePhoto as jest.Mock).mockImplementation(async (file: File) => `/mock/path/${file.name}`);
-    (getCategories as jest.Mock).mockResolvedValue([]);
+    (getCategories as jest.Mock).mockResolvedValue({ success: true, categories: [] });
     localStorage.clear();
   });
 
   const renderComponent = () => render(<DonationBuilder initialOrganizations={mockOrganizations as unknown as []} />);
 
   it('allows switching between Search and Browse modes', async () => {
-    (getCategories as jest.Mock).mockResolvedValue([
-      { id: 1, name: 'Clothing' }
-    ]);
+    (getCategories as jest.Mock).mockResolvedValue({
+      success: true,
+      categories: [{ id: 1, name: 'Clothing' }],
+    });
 
     renderComponent();
 
@@ -120,7 +121,7 @@ describe('DonationBuilder Page', () => {
     const mockItems = [
       { id: 1, description: 'Winter Coat', category: { name: 'Clothing' }, defaultHigh: 50, defaultMedium: 25 },
     ];
-    (searchItems as jest.Mock).mockResolvedValue(mockItems);
+    (searchItems as jest.Mock).mockResolvedValue({ success: true, items: mockItems });
 
     renderComponent();
 
@@ -146,13 +147,16 @@ describe('DonationBuilder Page', () => {
   });
 
   it('allows adding a custom item if not found', async () => {
-    (searchItems as jest.Mock).mockResolvedValue([]);
+    (searchItems as jest.Mock).mockResolvedValue({ success: true, items: [] });
     (createCustomItem as jest.Mock).mockResolvedValue({
-      id: 99,
-      description: 'Vintage Radio',
-      category: { name: 'Electronics' },
-      defaultHigh: 40,
-      defaultMedium: 20,
+      success: true,
+      item: {
+        id: 99,
+        description: 'Vintage Radio',
+        category: { name: 'Electronics' },
+        defaultHigh: 40,
+        defaultMedium: 20,
+      },
     });
 
     renderComponent();
@@ -246,9 +250,12 @@ describe('DonationBuilder Page', () => {
   });
 
   it('submits the full donation session', async () => {
-    (searchItems as jest.Mock).mockResolvedValue([
-      { id: 1, description: 'Winter Coat', category: { name: 'Clothing' }, defaultHigh: 50, defaultMedium: 25 },
-    ]);
+    (searchItems as jest.Mock).mockResolvedValue({
+      success: true,
+      items: [
+        { id: 1, description: 'Winter Coat', category: { name: 'Clothing' }, defaultHigh: 50, defaultMedium: 25 },
+      ],
+    });
     (saveDonation as jest.Mock).mockResolvedValue({ success: true, donation: { id: 100 } });
     (savePhoto as jest.Mock).mockResolvedValue('/mock/path.jpg');
 
@@ -285,9 +292,12 @@ describe('DonationBuilder Page', () => {
   });
 
   it('enables the Add Donation button only when organization and items are present', async () => {
-    (searchItems as jest.Mock).mockResolvedValue([
-      { id: 1, description: 'Winter Coat', category: { name: 'Clothing' }, defaultHigh: 50, defaultMedium: 25 },
-    ]);
+    (searchItems as jest.Mock).mockResolvedValue({
+      success: true,
+      items: [
+        { id: 1, description: 'Winter Coat', category: { name: 'Clothing' }, defaultHigh: 50, defaultMedium: 25 },
+      ],
+    });
 
     renderComponent();
 
@@ -476,7 +486,7 @@ describe('DonationBuilder Page', () => {
     const mockItems = [
       { id: 1, description: 'Winter Coat', category: { name: 'Clothing' }, defaultHigh: 50, defaultMedium: 25 },
     ];
-    (searchItems as jest.Mock).mockResolvedValue(mockItems);
+    (searchItems as jest.Mock).mockResolvedValue({ success: true, items: mockItems });
 
     const searchInput = screen.getByPlaceholderText(/e\.g\. Men's Suit/i);
     fireEvent.change(searchInput, { target: { value: 'Winter' } });
@@ -549,7 +559,7 @@ describe('DonationBuilder Page', () => {
     const mockItems = [
       { id: 1, description: 'Winter Coat', category: { name: 'Clothing' }, defaultHigh: 50, defaultMedium: 25 },
     ];
-    (searchItems as jest.Mock).mockResolvedValue(mockItems);
+    (searchItems as jest.Mock).mockResolvedValue({ success: true, items: mockItems });
     const searchInput = screen.getByPlaceholderText(/e\.g\. Men's Suit/i);
     fireEvent.change(searchInput, { target: { value: 'Winter' } });
     const resultItem = await screen.findByText(/Winter Coat/i);
@@ -599,7 +609,7 @@ describe('DonationBuilder Page', () => {
     const mockItems = [
       { id: 1, description: 'Winter Coat', category: { name: 'Clothing' }, defaultHigh: 50, defaultMedium: 25 },
     ];
-    (searchItems as jest.Mock).mockResolvedValue(mockItems);
+    (searchItems as jest.Mock).mockResolvedValue({ success: true, items: mockItems });
 
     const searchInput = screen.getByPlaceholderText(/e\.g\. Men's Suit/i);
     fireEvent.change(searchInput, { target: { value: 'Winter' } });
@@ -645,7 +655,7 @@ describe('DonationBuilder Page', () => {
     const mockItems = [
       { id: 1, description: 'Winter Coat', category: { name: 'Clothing' }, defaultHigh: 50, defaultMedium: 25 },
     ];
-    (searchItems as jest.Mock).mockResolvedValue(mockItems);
+    (searchItems as jest.Mock).mockResolvedValue({ success: true, items: mockItems });
 
     const searchInput = screen.getByPlaceholderText(/e\.g\. Men's Suit/i);
     fireEvent.change(searchInput, { target: { value: 'Winter' } });

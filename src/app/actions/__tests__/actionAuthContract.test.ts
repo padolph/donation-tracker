@@ -79,8 +79,11 @@ describe('action auth contract (P3-B)', () => {
             typeof result === 'object' &&
             (result as { success?: boolean }).success === false &&
             (result as { error?: string }).error === UNAUTHORIZED_ERROR;
-        } catch (error) {
-          enforces = error instanceof Error && error.message === UNAUTHORIZED_ERROR;
+        } catch {
+          // An action that throws instead of returning the { success: false }
+          // envelope fails the contract: callers must never have to catch an
+          // authorization error, they only ever inspect the returned shape.
+          enforces = false;
         }
         if (!enforces) {
           unguarded.push(fullName);

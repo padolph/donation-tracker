@@ -29,13 +29,17 @@ export default function CustomItemForm({ onItemCreated, onCancel }: Props) {
     e.preventDefault();
     setIsSubmitting(true);
     try {
-      const newItem = await createCustomItem({
+      const result = await createCustomItem({
         description,
         categoryName,
         defaultHigh: parseFloat(highValue) || 0,
         defaultMedium: parseFloat(mediumValue) || 0,
       });
-      onItemCreated(newItem as unknown as Item);
+      if (result.success && result.item) {
+        onItemCreated(result.item as unknown as Item);
+      } else {
+        console.error('Failed to create custom item', result.error);
+      }
     } catch (error) {
       console.error('Failed to create custom item', error);
     } finally {
