@@ -470,7 +470,9 @@ describe('syncActions - importSyncPackage', () => {
             type: 'ITEMS',
             cashAmount: null,
             items: [
-              { quantity: 2, lockedValue: 50 } // Total value = 100
+              // DB-side line item references the database item ID (300), which
+              // is where the export's item ID 10 ('Shirt') remaps to.
+              { itemId: 300, quantity: 2, condition: 'High', lockedValue: 50 } // Total value = 100
             ],
             photos: []
           }
@@ -524,6 +526,9 @@ describe('syncActions - importSyncPackage', () => {
     const result = await importSyncPackage(formData);
 
     expect(result.success).toBe(true);
+    // The result must surface the imported and skipped event counts.
+    expect((result as any).imported).toBe(1);
+    expect((result as any).skipped).toBe(1);
 
     // Assertions:
     // Category 'Electronics' should be created. 'Clothing' should not.
@@ -743,6 +748,131 @@ describe('syncActions - importSyncPackage', () => {
     expect(result.success).toBe(true);
     // Duplicate MILEAGE event should be skipped
     expect(prisma.donationEvent.create).not.toHaveBeenCalled();
+  });
+
+  it('does not treat two ITEMS events with the same org, day and total as duplicates when their line items differ', async () => {
+    (prisma.category.findUnique as jest.Mock).mockImplementation(({ where }: any) => {
+      if (where.name === 'Clothing') {
+        return Promise.resolve({ id: 100, name: 'Clothing' });
+      }
+      return Promise.resolve(null);
+    });
+    (prisma.item.findUnique as jest.Mock).mockImplementation(({ where }: any) => {
+      if (where.categoryId_description?.description === 'Shirt') {
+        return Promise.resolve({ id: 300, categoryId: 100, description: 'Shirt' });
+      }
+      return Promise.resolve(null);
+    });
+    (prisma.item.create as jest.Mock).mockResolvedValue({ id: 350, categoryId: 100, description: 'Hat' });
+    (prisma.organization.findUnique as jest.Mock).mockResolvedValue({ id: 500, name: 'Goodwill' });
+    (prisma.organization.findFirst as jest.Mock).mockResolvedValue(null);
+    (prisma.donationEvent.findMany as jest.Mock).mockResolvedValue([
+      {
+        id: 800,
+        organizationId: 500,
+        date: new Date('2026-06-12T00:00:00.000Z'),
+        type: 'ITEMS',
+        cashAmount: null,
+        items: [
+          { itemId: 300, quantity: 2, condition: 'High', lockedValue: 50 },
+        ],
+        photos: [],
+      },
+    ]);
+    (prisma.donationEvent.create as jest.Mock).mockResolvedValue({ id: 900 });
+    (prisma.donatedItem.create as jest.Mock).mockResolvedValue({ id: 1000 });
+
+    const metadata = {
+      version: 1,
+      exportedAt: new Date().toISOString(),
+      categories: [{ id: 1, name: 'Clothing' }],
+      items: [
+        { id: 10, categoryId: 1, description: 'Shirt' },
+        { id: 20, categoryId: 1, description: 'Hat' },
+      ],
+      organizations: [{ id: 30, name: 'Goodwill' }],
+      donationEvents: [
+        { id: 50, organizationId: 30, date: '2026-06-12T00:00:00.000Z', type: 'ITEMS' },
+        { id: 60, organizationId: 30, date: '2026-06-12T00:00:00.000Z', type: 'ITEMS' },
+      ],
+      donatedItems: [
+        // Event 50 mirrors the existing DB event line for line (a true duplicate).
+        { id: 100, eventId: 50, itemId: 10, quantity: 2, condition: 'High', lockedValue: 50 },
+        // Event 60 shares the same total (100) but has entirely different line items.
+        { id: 200, eventId: 60, itemId: 20, quantity: 10, condition: 'Medium', lockedValue: 10 },
+      ],
+      eventPhotos: [],
+    };
+
+    const zipBuffer = createMockZipBuffer({
+      'metadata.json': JSON.stringify(metadata),
+    });
+
+    const formData = createFormData(zipBuffer);
+    const result = await importSyncPackage(formData);
+
+    expect(result.success).toBe(true);
+    // Event 50's line items match the DB event as a multiset, so it is skipped.
+    // Event 60 has the same total but different line items, so it must be imported.
+    expect(prisma.donationEvent.create).toHaveBeenCalledTimes(1);
+    expect(prisma.donatedItem.create).toHaveBeenCalledTimes(1);
+    expect(prisma.donatedItem.create).toHaveBeenCalledWith({
+      data: {
+        eventId: 900,
+        itemId: 350, // remapped database item ID for 'Hat' (export ID 20)
+        quantity: 10,
+        condition: 'Medium',
+        lockedValue: 10,
+      },
+    });
+    expect((result as any).imported).toBe(1);
+    expect((result as any).skipped).toBe(1);
+  });
+
+  it('returns the imported and skipped counts in the import result', async () => {
+    (prisma.organization.findUnique as jest.Mock).mockResolvedValue({ id: 500, name: 'Goodwill' });
+    (prisma.donationEvent.findMany as jest.Mock).mockResolvedValue([
+      {
+        id: 800,
+        organizationId: 500,
+        date: new Date('2026-06-12T00:00:00.000Z'),
+        type: 'ITEMS',
+        cashAmount: null,
+        items: [
+          { itemId: 300, quantity: 2, condition: 'High', lockedValue: 50 },
+        ],
+        photos: [],
+      },
+    ]);
+
+    const metadata = {
+      version: 1,
+      exportedAt: new Date().toISOString(),
+      categories: [],
+      items: [],
+      organizations: [{ id: 30, name: 'Goodwill' }],
+      donationEvents: [
+        { id: 50, organizationId: 30, date: '2026-06-12T00:00:00.000Z', type: 'ITEMS' },
+      ],
+      donatedItems: [
+        { id: 100, eventId: 50, itemId: 300, quantity: 2, condition: 'High', lockedValue: 50 },
+      ],
+      eventPhotos: [],
+    };
+
+    const zipBuffer = createMockZipBuffer({
+      'metadata.json': JSON.stringify(metadata),
+    });
+
+    const formData = createFormData(zipBuffer);
+    const result = await importSyncPackage(formData);
+
+    expect(result.success).toBe(true);
+    // The only event in the package matches an existing DB event line for line,
+    // so nothing is imported and the single duplicate is surfaced as skipped.
+    expect(prisma.donationEvent.create).not.toHaveBeenCalled();
+    expect((result as any).imported).toBe(0);
+    expect((result as any).skipped).toBe(1);
   });
 });
 
