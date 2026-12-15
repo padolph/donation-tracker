@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.10.9](https://github.com/padolph/donation-tracker/compare/v1.10.8...v1.10.9) (2026-12-15)
+
+
+### Bug Fixes
+
+* mark receipt images as private to prevent shared caching ([57b23e7](https://github.com/padolph/donation-tracker/commit/57b23e7d0061babc3470918f0537132e4ef7dc83))
+* mark receipt images as private to prevent shared caching ([5a0c523](https://github.com/padolph/donation-tracker/commit/5a0c523a8ac5b82845f462edb908c57cfb1b34de))
+
 ## [1.10.8](https://github.com/padolph/donation-tracker/compare/v1.10.7...v1.10.8) (2026-12-14)
 
 
