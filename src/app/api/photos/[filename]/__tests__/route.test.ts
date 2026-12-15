@@ -104,6 +104,8 @@ describe('GET /api/photos/[filename]', () => {
     const storageDir =
       process.env.IMAGE_STORAGE_PATH || path.join(process.cwd(), 'storage', 'donations');
     expect(fs.readFile).toHaveBeenCalledWith(path.join(storageDir, 'test.jpg'));
+    // P3-C: a receipt is private user data, so shared caches must never store it.
+    expect(response.headers.get('Cache-Control')).toBe('private, max-age=31536000, immutable');
   });
 
   it('should return 404 when the file is missing for an authorized session', async () => {
