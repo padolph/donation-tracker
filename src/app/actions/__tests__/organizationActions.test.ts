@@ -2,6 +2,14 @@ import { getOrganizations, createOrganization, updateOrganization, deleteOrganiz
 import { prisma } from '@/lib/prisma';
 import { revalidatePath } from 'next/cache';
 import { UNAUTHORIZED_ERROR } from '@/lib/authGuard';
+import { Prisma } from '@prisma/client';
+
+function uniqueNameError() {
+  return new Prisma.PrismaClientKnownRequestError(
+    'Unique constraint failed on the fields: (`name`)',
+    { code: 'P2002', clientVersion: '5.0.0', meta: { target: ['name'] } },
+  );
+}
 
 // Server actions check the session themselves; default to a logged-in user.
 let mockSession: { user: { name: string } } | null = { user: { name: 'Test User' } };
@@ -142,6 +150,15 @@ describe('organizationActions', () => {
       expect(result.success).toBe(false);
       expect(result.error).toBe('Unique constraint');
     });
+
+    it('should explain that the name is taken when a charity with that name already exists', async () => {
+      (prisma.organization.create as jest.Mock).mockRejectedValue(uniqueNameError());
+      const result = await createOrganization({ name: 'Goodwill of Silicon Valley' });
+      expect(result.success).toBe(false);
+      expect(result.error).toBe(
+        'An organization named "Goodwill of Silicon Valley" already exists. Choose a different name, or select the existing organization.',
+      );
+    });
   });
 
   describe('updateOrganization', () => {
@@ -154,6 +171,16 @@ describe('organizationActions', () => {
       expect(result.success).toBe(true);
       expect(prisma.organization.update).toHaveBeenCalledWith({ where: { id: 3 }, data: mockData });
       expect(revalidatePath).toHaveBeenCalledWith('/organizations');
+    });
+
+    it('should explain that the name is taken when renaming to an existing charity name', async () => {
+      (prisma.organization.update as jest.Mock).mockRejectedValue(uniqueNameError());
+      const result = await updateOrganization(3, { name: 'Goodwill' });
+      expect(result.success).toBe(false);
+      expect(result.error).toBe(
+        'An organization named "Goodwill" already exists. Choose a different name, or select the existing organization.',
+      );
+      expect(revalidatePath).not.toHaveBeenCalled();
     });
   });
 
