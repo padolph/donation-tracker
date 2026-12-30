@@ -3,12 +3,23 @@
 import { isAuthenticated, UNAUTHORIZED_ERROR } from '@/lib/authGuard';
 import { prisma } from '@/lib/prisma';
 import { revalidatePath } from 'next/cache';
+import { Prisma } from '@prisma/client';
 
 interface OrganizationData {
   name: string;
   address?: string | null;
   taxId?: string | null;
   defaultCategory?: string | null;
+}
+
+// Organization.name is @unique, so a duplicate name fails with Prisma's P2002.
+// Show a plain explanation instead of the raw database message.
+function isDuplicateNameError(error: unknown): boolean {
+  return error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002';
+}
+
+function duplicateNameMessage(name: string): string {
+  return `An organization named "${name.trim()}" already exists. Choose a different name, or select the existing organization.`;
 }
 
 export async function getOrganizations() {
@@ -86,6 +97,9 @@ export async function createOrganization(data: OrganizationData) {
     revalidatePath('/organizations');
     return { success: true, organization };
   } catch (error) {
+    if (isDuplicateNameError(error)) {
+      return { success: false, error: duplicateNameMessage(data.name) };
+    }
     let message = 'An unexpected error occurred while creating the organization.';
     if (error instanceof Error) {
       message = error.message;
@@ -112,6 +126,9 @@ export async function updateOrganization(id: number, data: OrganizationData) {
     revalidatePath('/organizations');
     return { success: true, organization };
   } catch (error) {
+    if (isDuplicateNameError(error)) {
+      return { success: false, error: duplicateNameMessage(data.name) };
+    }
     let message = 'An unexpected error occurred while updating the organization.';
     if (error instanceof Error) {
       message = error.message;
