@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.10.12](https://github.com/padolph/donation-tracker/compare/v1.10.11...v1.10.12) (2026-12-30)
+
+
+### Bug Fixes
+
+* explain duplicate organization names instead of showing the raw database error ([#302](https://github.com/padolph/donation-tracker/issues/302)) ([8e43ebc](https://github.com/padolph/donation-tracker/commit/8e43ebc7df2ee820265736e6eb5dd10716e34960))
+
 ## [1.10.11](https://github.com/padolph/donation-tracker/compare/v1.10.10...v1.10.11) (2026-12-15)
 
 
